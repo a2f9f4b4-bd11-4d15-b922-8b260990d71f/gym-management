@@ -330,6 +330,44 @@ CREATE TRIGGER maintenance_before_update BEFORE UPDATE ON maintenance_ticket
 CREATE TRIGGER maintenance_no_delete BEFORE DELETE ON maintenance_ticket
     FOR EACH ROW EXECUTE FUNCTION reject_change('Không được xóa phiếu bảo trì.');
 
+-- ----- Staff type changes must not orphan sessions, trainer logins or open tickets -----
+CREATE FUNCTION staff_before_update() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    v_sessions int;
+    v_tickets  int;
+    v_blockers text[] := '{}';
+BEGIN
+    IF NEW.staff_type = OLD.staff_type THEN
+        RETURN NEW;
+    END IF;
+    PERFORM pg_advisory_xact_lock(2, NEW.person_id::int);
+    IF OLD.staff_type = 'trainer' THEN
+        SELECT count(*) INTO v_sessions FROM training_session
+         WHERE trainer_id = OLD.person_id AND status = 'scheduled'
+           AND starts_at >= (app_today()::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh');
+        IF v_sessions > 0 THEN
+            v_blockers := v_blockers || format('còn %s buổi dạy sắp tới', v_sessions);
+        END IF;
+        IF EXISTS (SELECT 1 FROM app_user WHERE staff_person_id = OLD.person_id AND role = 'trainer') THEN
+            v_blockers := v_blockers || 'tài khoản HLV đang liên kết'::text;
+        END IF;
+    END IF;
+    IF OLD.staff_type = 'technician' THEN
+        SELECT count(*) INTO v_tickets FROM maintenance_ticket
+         WHERE technician_id = OLD.person_id AND status = 'in_progress';
+        IF v_tickets > 0 THEN
+            v_blockers := v_blockers || format('%s phiếu bảo trì đang mở', v_tickets);
+        END IF;
+    END IF;
+    IF cardinality(v_blockers) > 0 THEN
+        RAISE EXCEPTION 'Không thể đổi loại nhân viên của %: %.',
+            person_name(OLD.person_id), array_to_string(v_blockers, ', ');
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER staff_before_update BEFORE UPDATE ON staff
+    FOR EACH ROW EXECUTE FUNCTION staff_before_update();
+
 -- ----- Read model -----
 CREATE VIEW session_view AS
 SELECT s.id, s.kind, s.class_name, s.trainer_id, s.room_id, s.starts_at, s.ends_at, s.period,

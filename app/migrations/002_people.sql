@@ -35,3 +35,15 @@ CREATE TABLE app_user (
     is_active       boolean NOT NULL DEFAULT true,
     CONSTRAINT app_user_trainer_has_staff CHECK (role <> 'trainer' OR staff_person_id IS NOT NULL)
 );
+
+-- A trainer login must belong to a trainer (the reverse direction is guarded by staff_before_update in 004).
+CREATE FUNCTION app_user_before_write() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.role = 'trainer' AND (SELECT staff_type FROM staff WHERE person_id = NEW.staff_person_id)
+                                IS DISTINCT FROM 'trainer' THEN
+        RAISE EXCEPTION 'Tài khoản HLV phải gắn với một nhân viên là huấn luyện viên.';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER app_user_before_write BEFORE INSERT OR UPDATE ON app_user
+    FOR EACH ROW EXECUTE FUNCTION app_user_before_write();

@@ -87,3 +87,26 @@ def test_trainer_account_must_link_to_a_trainer(conn):
         auth.create_user(conn, username="x", password="matkhau123", role="trainer", staff_person_id=receptionist)
     with pytest.raises(BusinessError, match="ít nhất 8"):
         auth.create_user(conn, username="y", password="ngan", role="manager")
+
+
+def test_raw_trainer_login_must_link_to_a_trainer(conn):
+    receptionist = f.staff(conn, "receptionist")
+    with pytest.raises(psycopg.errors.RaiseException, match="Tài khoản HLV phải gắn với một nhân viên là huấn luyện viên"):
+        with conn.transaction():
+            conn.execute("INSERT INTO app_user (username, password_hash, role, staff_person_id)"
+                         " VALUES ('raw', 'x', 'trainer', %s)", (receptionist,))
+    uid = auth.create_user(conn, username="le.tan", password="matkhau123", role="receptionist",
+                           staff_person_id=receptionist)
+    with pytest.raises(psycopg.errors.RaiseException, match="Tài khoản HLV"):
+        with conn.transaction():
+            conn.execute("UPDATE app_user SET role = 'trainer' WHERE id = %s", (uid,))
+
+
+def test_trainer_type_change_blocked_by_linked_login(conn):
+    tid = f.trainer(conn, "Phạm Văn Long")
+    auth.create_user(conn, username="long", password="matkhau123", role="trainer", staff_person_id=tid)
+    with pytest.raises(BusinessError, match=r"^Không thể đổi loại nhân viên của Phạm Văn Long: "
+                                            r"tài khoản HLV đang liên kết\.$"):
+        people.update_staff(conn, tid, staff_type="receptionist")
+    assert people.get_person(conn, tid)["staff_type"] == "trainer"
+    people.update_staff(conn, tid, staff_type="trainer", specialty="Boxing")   # same type: allowed

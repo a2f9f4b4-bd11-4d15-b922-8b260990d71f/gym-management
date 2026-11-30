@@ -7,7 +7,7 @@ import pytest
 
 from app import db
 from app.errors import BusinessError
-from app.services import scheduling
+from app.services import maintenance, people, scheduling
 from tests import factories as f
 
 DAY = date(2026, 11, 3)
@@ -123,6 +123,37 @@ def test_list_sessions_filters_by_week_trainer_and_room(conn):
     assert [s["id"] for s in scheduling.list_sessions(conn, **week)] == [a, b]
     assert [s["id"] for s in scheduling.list_sessions(conn, **week, trainer_id=t2)] == [b]
     assert [s["title"] for s in scheduling.list_sessions(conn, **week, room_id=r)] == ["A", "B"]
+
+
+def test_trainer_type_change_blocked_by_upcoming_classes(conn):
+    f.set_today(conn, DAY)
+    t, r = f.trainer(conn, "Lê Văn Hùng"), f.room(conn)
+    f.klass(conn, t, r, DAY - timedelta(days=1), "18:00", "19:00", name="Hôm qua")   # past: does not block
+    cancelled = f.klass(conn, t, r, DAY + timedelta(days=2), "18:00", "19:00", name="Đã hủy")
+    scheduling.cancel_session(conn, cancelled)                                      # cancelled: does not block
+    f.klass(conn, t, r, DAY, "07:00", "08:00", name="Sáng nay")
+    f.klass(conn, t, r, DAY + timedelta(days=1), "18:00", "19:00", name="Ngày mai")
+    with pytest.raises(BusinessError, match=r"^Không thể đổi loại nhân viên của Lê Văn Hùng: "
+                                            r"còn 2 buổi dạy sắp tới\.$"):
+        people.update_staff(conn, t, staff_type="technician")
+    f.set_today(conn, DAY + timedelta(days=2))
+    people.update_staff(conn, t, staff_type="technician")                           # nothing upcoming any more
+    assert people.get_person(conn, t)["staff_type"] == "technician"
+
+
+def test_technician_type_change_blocked_by_open_ticket(conn):
+    tech = f.technician(conn, "Võ Văn Kỹ")
+    ticket = maintenance.create_ticket(conn, room_id=f.room(conn), technician_id=tech, starts_at=f.at(DAY, "08:00"),
+                                       ends_at=f.at(DAY, "12:00"), description="Sửa điều hòa")
+    with pytest.raises(BusinessError, match=r"^Không thể đổi loại nhân viên của Võ Văn Kỹ: "
+                                            r"1 phiếu bảo trì đang mở\.$"):
+        people.update_staff(conn, tech, staff_type="receptionist")
+    with pytest.raises(psycopg.errors.RaiseException, match="phiếu bảo trì đang mở"):
+        with conn.transaction():
+            conn.execute("UPDATE staff SET staff_type = 'trainer' WHERE person_id = %s", (tech,))
+    maintenance.complete_ticket(conn, ticket)
+    people.update_staff(conn, tech, staff_type="receptionist")
+    assert people.get_person(conn, tech)["staff_type"] == "receptionist"
 
 
 def test_room_capacity_change_waits_for_concurrent_session_insert(committed_url):
