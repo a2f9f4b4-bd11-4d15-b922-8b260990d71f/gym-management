@@ -28,6 +28,7 @@ CONSTRAINT_MESSAGES: dict[str, str] = {
     "session_duration_valid": "Mỗi buổi tập phải dài từ 30 đến 120 phút.",
     "session_capacity_positive": "Sĩ số tối đa phải lớn hơn 0.",
     "session_kind_fields": "Thông tin buổi tập không hợp lệ (lớp nhóm cần tên lớp; buổi PT cần hội viên).",
+    "session_pt_not_self": "HLV không thể đặt buổi PT với chính mình.",
     "session_trainer_no_overlap": "HLV vừa được xếp trùng giờ bởi một thao tác khác. Vui lòng tải lại trang và thử lại.",
     "session_room_no_overlap": "Phòng vừa được xếp trùng giờ bởi một thao tác khác. Vui lòng tải lại trang và thử lại.",
     "enrollment_member_no_overlap": "Hội viên vừa được xếp trùng giờ bởi một thao tác khác. Vui lòng tải lại trang và thử lại.",

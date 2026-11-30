@@ -43,6 +43,7 @@ CREATE TABLE training_session (
     CONSTRAINT session_kind_fields CHECK (
         (kind = 'class' AND class_name IS NOT NULL AND btrim(class_name) <> '' AND pt_member_id IS NULL)
         OR (kind = 'pt' AND pt_member_id IS NOT NULL AND max_capacity = 1 AND class_name IS NULL)),
+    CONSTRAINT session_pt_not_self CHECK (pt_member_id IS NULL OR pt_member_id <> trainer_id),
     -- BR-10, BR-11, BR-17: backstops for the friendlier trigger checks (also catch races)
     CONSTRAINT session_trainer_no_overlap
         EXCLUDE USING gist (trainer_id WITH =, period WITH &&) WHERE (status = 'scheduled'),
@@ -249,7 +250,7 @@ BEGIN
         RAISE EXCEPTION 'Hội viên % đã có lịch % (%).', v_name, fmt_slot(c.period), describe_session(c.id);
     END IF;
     SELECT t.id, t.period INTO c FROM training_session t
-     WHERE t.trainer_id = NEW.member_id AND t.status = 'scheduled' AND t.period && s.period AND t.id <> s.id
+     WHERE t.trainer_id = NEW.member_id AND t.status = 'scheduled' AND t.period && s.period
      ORDER BY t.starts_at LIMIT 1;
     IF FOUND THEN
         RAISE EXCEPTION 'Hội viên % đang dạy buổi % (%).', v_name, fmt_slot(c.period), describe_session(c.id);

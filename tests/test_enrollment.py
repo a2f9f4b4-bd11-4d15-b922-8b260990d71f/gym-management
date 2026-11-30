@@ -145,6 +145,20 @@ def test_trainer_who_is_also_a_member_cannot_double_book_themselves(conn, setup)
         f.klass(conn, lan, f.room(conn), DAY, "07:30", "08:30", name="Tăng cơ sáng")
 
 
+def test_trainer_cannot_enroll_in_the_class_they_teach(conn, setup):
+    people.make_member(conn, setup.trainer)
+    f.make_eligible(conn, setup.trainer, TODAY)
+    with pytest.raises(BusinessError, match=r"^Hội viên Nguyễn Văn Minh đang dạy buổi 18:00–19:00 ngày 03/11/2026 \(Yoga tối\)\.$"):
+        scheduling.enroll(conn, session_id=setup.yoga, member_id=setup.trainer)
+
+
+def test_trainer_cannot_book_pt_with_themselves(conn, setup):
+    people.make_member(conn, setup.trainer)
+    f.make_eligible(conn, setup.trainer, TODAY)
+    with pytest.raises(BusinessError, match=r"^HLV không thể đặt buổi PT với chính mình\.$"):
+        pt(conn, setup.trainer, setup.trainer, setup.pt_room, "07:00", "08:00")
+
+
 def test_last_seat_race_admits_only_one(committed_url):
     with db.connect(committed_url) as s:
         f.set_today(s, TODAY)
