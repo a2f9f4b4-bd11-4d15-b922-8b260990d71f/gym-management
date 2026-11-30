@@ -42,3 +42,16 @@ def trainer(conn, name: str = "HLV Test") -> int:
 
 def technician(conn, name: str = "KTV Test") -> int:
     return staff(conn, "technician", name)
+
+
+from app.services import packages as _packages  # noqa: E402
+
+
+def package(conn, price=500000, cycle_months: int = 1, name: str | None = None) -> int:
+    return _packages.create_package(conn, name=name or f"Gói {unique()}", price=price, cycle_months=cycle_months)
+
+
+def subscription(conn, *, start: date, price=500000, cycle_months: int = 1, member: int | None = None) -> int:
+    member_id = member if member is not None else globals()["member"](conn)
+    return _packages.subscribe(conn, member_id=member_id, package_id=package(conn, price, cycle_months),
+                               start_date=start)
