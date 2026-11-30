@@ -143,17 +143,29 @@ BEGIN
     RETURN inserted = 1;
 END $$;
 
--- FR-07: one call bills every active subscription for the period containing p_as_of. Re-runs are no-ops.
+-- FR-07: one call bills every active subscription for every period elapsed since its last invoice, up to the
+-- period containing p_as_of (a missed run never skips a period). Paused periods stay unbilled because resuming
+-- bills the current period at once (subscription_after_resume), so the next run continues after it.
+-- Re-runs are no-ops; ON CONFLICT keeps concurrent runs safe. Returns the number of invoices created.
 CREATE FUNCTION generate_invoices(p_as_of date) RETURNS int
 LANGUAGE plpgsql AS $$
 DECLARE
     r record;
     created int := 0;
+    inserted int;
 BEGIN
-    FOR r IN SELECT id FROM subscription WHERE status = 'active' AND start_date <= p_as_of ORDER BY id LOOP
-        IF ensure_invoice(r.id, p_as_of) THEN
-            created := created + 1;
-        END IF;
+    FOR r IN SELECT sub.id, sub.start_date, pk.cycle_months,
+                    COALESCE((SELECT max(i.period_index) + 1 FROM invoice i WHERE i.subscription_id = sub.id), 0)
+                        AS next_index
+               FROM subscription sub JOIN package pk ON pk.id = sub.package_id
+              WHERE sub.status = 'active' AND sub.start_date <= p_as_of
+              ORDER BY sub.id LOOP
+        INSERT INTO invoice (subscription_id, period_index)
+        SELECT r.id, k FROM generate_series(r.next_index, period_index_at(r.start_date, r.cycle_months, p_as_of)) k
+        ORDER BY k
+        ON CONFLICT ON CONSTRAINT invoice_one_per_period DO NOTHING;
+        GET DIAGNOSTICS inserted = ROW_COUNT;
+        created := created + inserted;
     END LOOP;
     RETURN created;
 END $$;
@@ -166,6 +178,16 @@ BEGIN
 END $$;
 CREATE TRIGGER subscription_after_insert AFTER INSERT ON subscription
     FOR EACH ROW EXECUTE FUNCTION subscription_after_insert();
+
+-- Resuming bills the current period immediately; the periods spent paused are never billed.
+CREATE FUNCTION subscription_after_resume() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    PERFORM ensure_invoice(NEW.id, app_today());
+    RETURN NULL;
+END $$;
+CREATE TRIGGER subscription_after_resume AFTER UPDATE OF status ON subscription
+    FOR EACH ROW WHEN (OLD.status = 'paused' AND NEW.status = 'active')
+    EXECUTE FUNCTION subscription_after_resume();
 
 CREATE FUNCTION has_active_subscription(p_member bigint) RETURNS boolean
 LANGUAGE sql STABLE AS $$

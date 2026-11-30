@@ -18,7 +18,7 @@ def main(argv: list[str] | None = None) -> int:
     user.add_argument("--staff-id", type=int, help="person id of the staff member (required for trainers)")
     seed_cmd = sub.add_parser("seed", help="load sample data into an empty database")
     seed_cmd.add_argument("--today", type=date.fromisoformat, default=None)
-    billing_cmd = sub.add_parser("billing", help="create this period's invoices (safe to re-run)")
+    billing_cmd = sub.add_parser("billing", help="bill every period elapsed since each subscription's last invoice (safe to re-run)")
     billing_cmd.add_argument("--as-of", type=date.fromisoformat, default=None)
     args = parser.parse_args(argv)
 

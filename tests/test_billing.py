@@ -57,22 +57,46 @@ def test_overdue_after_due_date_and_debtor_list(conn):
     assert status(conn, inv) == "paid" and billing.list_debtors(conn) == []
 
 
+def periods(conn, subscription_id):
+    return [r["period_index"] for r in conn.execute(
+        "SELECT period_index FROM invoice WHERE subscription_id = %s ORDER BY period_index", (subscription_id,))]
+
+
 def test_billing_run_is_idempotent_and_skips_paused_periods(conn):
     f.set_today(conn, date(2026, 11, 4))
-    f.subscription(conn, start=date(2026, 10, 1))
+    a = f.subscription(conn, start=date(2026, 10, 1))
     b = f.subscription(conn, start=date(2026, 10, 1))
-    assert billing.run_billing(conn, date(2026, 11, 4)) == 2
+    assert billing.run_billing(conn, date(2026, 11, 4)) == 2      # November (period 1) for both
     assert billing.run_billing(conn, date(2026, 11, 4)) == 0
     total = billing.count_invoices(conn)
-    assert billing.run_billing(conn, date(2026, 11, 20)) == 0 and billing.count_invoices(conn) == total
+    f.set_today(conn, date(2026, 11, 20))
+    assert billing.run_billing(conn) == 0 and billing.count_invoices(conn) == total
     packages.pause_subscription(conn, b)
-    assert billing.run_billing(conn, date(2026, 12, 5)) == 1      # only a
-    packages.resume_subscription(conn, b)
-    assert billing.run_billing(conn, date(2027, 1, 5)) == 2
-    periods = [r["period_index"] for r in conn.execute(
-        "SELECT period_index FROM invoice WHERE subscription_id = %s ORDER BY period_index", (b,))]
-    assert periods == [0, 1, 3]                                   # December (2) skipped while paused
-    assert billing.run_billing(conn) == 0                         # default as_of = app_today() (04/11): nothing new
+    assert billing.run_billing(conn, date(2026, 12, 5)) == 1      # only a's December
+    f.set_today(conn, date(2027, 1, 3))
+    packages.resume_subscription(conn, b)                         # bills b's January (period 3) at once
+    assert periods(conn, b) == [0, 1, 3]
+    assert billing.run_billing(conn, date(2027, 1, 5)) == 1       # a's January only
+    assert periods(conn, b) == [0, 1, 3]                          # December (2) skipped while paused
+    assert periods(conn, a) == [0, 1, 2, 3]
+    assert billing.run_billing(conn) == 0                         # default as_of = app_today(): nothing new
+
+
+def test_billing_run_never_skips_a_period(conn):
+    f.set_today(conn, date(2026, 1, 1))
+    sub = f.subscription(conn, start=date(2026, 1, 1))
+    assert billing.run_billing(conn, date(2026, 1, 31)) == 0
+    assert billing.run_billing(conn, date(2026, 3, 1)) == 2       # February is not skipped
+    assert periods(conn, sub) == [0, 1, 2]
+
+
+def test_back_dated_subscription_gets_every_elapsed_period(conn):
+    f.set_today(conn, date(2026, 11, 4))
+    sub = f.subscription(conn, start=date(2026, 8, 4))
+    assert periods(conn, sub) == [0]
+    assert billing.run_billing(conn) == 3                         # September, October, November
+    assert periods(conn, sub) == [0, 1, 2, 3]
+    assert billing.run_billing(conn) == 0
 
 
 def test_invoices_and_payments_are_permanent(conn):
