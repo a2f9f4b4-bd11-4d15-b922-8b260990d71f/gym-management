@@ -79,3 +79,48 @@ def list_sessions(conn, *, start: datetime, end: datetime, trainer_id: int | Non
     if not include_cancelled:
         sql += " AND status = 'scheduled'"
     return conn.execute(sql + " ORDER BY starts_at, room_name", params).fetchall()
+
+
+# ----- PT and enrollment -----
+def book_pt(conn, *, member_id: int, trainer_id: int, room_id: int, starts_at: datetime, ends_at: datetime) -> int:
+    """The session trigger checks trainer/room/maintenance; the auto-created enrollment checks the member."""
+    _check_slot(starts_at, ends_at)
+    with business_rules(), conn.transaction():
+        return conn.execute(
+            "INSERT INTO training_session (kind, trainer_id, room_id, starts_at, ends_at, max_capacity, pt_member_id)"
+            " VALUES ('pt', %s, %s, %s, %s, 1, %s) RETURNING id",
+            (trainer_id, room_id, starts_at, ends_at, member_id)).fetchone()["id"]
+
+
+def enroll(conn, *, session_id: int, member_id: int) -> int:
+    with business_rules(), conn.transaction():
+        return conn.execute("INSERT INTO enrollment (session_id, member_id) VALUES (%s, %s) RETURNING id",
+                            (session_id, member_id)).fetchone()["id"]
+
+
+def cancel_enrollment(conn, enrollment_id: int) -> None:
+    with business_rules(), conn.transaction():
+        row = conn.execute("SELECT status FROM enrollment WHERE id = %s FOR UPDATE", (enrollment_id,)).fetchone()
+        if row is None:
+            raise BusinessError("Không tìm thấy ghi danh.")
+        if row["status"] == "cancelled":
+            raise BusinessError("Ghi danh này đã được hủy.")
+        conn.execute("UPDATE enrollment SET status = 'cancelled' WHERE id = %s", (enrollment_id,))
+
+
+def get_enrollment(conn, enrollment_id: int) -> dict | None:
+    return conn.execute("SELECT * FROM enrollment WHERE id = %s", (enrollment_id,)).fetchone()
+
+
+def session_roster(conn, session_id: int) -> list[dict]:
+    return conn.execute(
+        "SELECT e.id AS enrollment_id, e.member_id, p.full_name, p.phone, e.status"
+        " FROM enrollment e JOIN person p ON p.id = e.member_id"
+        " WHERE e.session_id = %s ORDER BY e.status, p.full_name", (session_id,)).fetchall()
+
+
+def member_sessions(conn, member_id: int, start: datetime) -> list[dict]:
+    return conn.execute(
+        "SELECT v.* FROM session_view v JOIN enrollment e ON e.session_id = v.id"
+        " WHERE e.member_id = %s AND e.status = 'active' AND v.status = 'scheduled' AND v.starts_at >= %s"
+        " ORDER BY v.starts_at", (member_id, start)).fetchall()
