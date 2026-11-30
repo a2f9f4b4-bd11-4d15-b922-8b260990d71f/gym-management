@@ -1,4 +1,6 @@
-from app.services import people
+from datetime import date
+
+from app.services import people, scheduling
 from tests import factories as f
 
 
@@ -62,3 +64,11 @@ def test_existing_member_phone_offers_make_staff(login, conn):
 def test_staff_pages_are_manager_only(login):
     assert login("receptionist").get("/staff").status_code == 403
     assert login("trainer").get("/members").status_code == 403
+
+
+def test_member_page_lists_upcoming_sessions_by_the_app_clock(login, conn):
+    f.set_today(conn, date(2026, 11, 2))          # far from the wall clock: the page must follow app_today()
+    member = f.eligible_member(conn, date(2026, 11, 2), "Hội viên Lịch")
+    yoga = f.klass(conn, f.trainer(conn), f.room(conn), date(2026, 11, 3), "18:00", "19:00", name="Yoga Lịch Tập")
+    scheduling.enroll(conn, session_id=yoga, member_id=member)
+    assert "Yoga Lịch Tập" in login("receptionist").get(f"/members/{member}").text

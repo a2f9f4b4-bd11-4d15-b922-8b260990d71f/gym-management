@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
@@ -28,6 +29,10 @@ def create_app(database_url: str | None = None) -> FastAPI:
     @application.exception_handler(Forbidden)
     async def _forbidden(request: Request, exc: Forbidden):
         return render(request, "error.html", {"message": "Bạn không có quyền truy cập chức năng này."}, 403)
+
+    @application.exception_handler(RequestValidationError)
+    async def _validation_error(request: Request, exc: RequestValidationError):
+        return render(request, "error.html", {"message": "Dữ liệu gửi lên không hợp lệ."}, 422)
 
     @application.exception_handler(StarletteHTTPException)
     async def _http_error(request: Request, exc: StarletteHTTPException):

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from app.errors import BusinessError
 from app.services import billing, clock, packages, people, scheduling
 from app.web.deps import DESK, CurrentUser, get_conn
-from app.web.formatting import VN, parse_optional_date
+from app.web.formatting import local_dt, parse_optional_date
 from app.web.templating import flash, redirect, render
 
 router = APIRouter()
@@ -69,7 +69,7 @@ def member_detail(request: Request, member_id: int, conn=Depends(get_conn), user
         "person": person,
         "subscriptions": packages.list_subscriptions(conn, member_id),
         "invoices": billing.list_invoices(conn, member_id=member_id),
-        "upcoming": scheduling.member_sessions(conn, member_id, datetime.now(VN)),
+        "upcoming": scheduling.member_sessions(conn, member_id, local_dt(clock.today(conn), time())),
         "package_options": [(p["id"], f"{p['name']} — {p['cycle_months']} tháng")
                             for p in packages.list_packages(conn, active_only=True)],
         "today": clock.today(conn).isoformat(),

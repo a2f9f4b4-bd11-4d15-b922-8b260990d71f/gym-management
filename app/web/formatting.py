@@ -87,8 +87,12 @@ def parse_int(raw: str, field: str) -> int:
 def parse_money(raw: str) -> Decimal:
     text = re.sub(r"\s|₫|đ|VND", "", (raw or ""), flags=re.IGNORECASE)
     if re.fullmatch(r"[0-9]+", text):
-        return Decimal(text)
-    match = re.fullmatch(r"[0-9]{1,3}(?P<sep>[.,])[0-9]{3}(?:(?P=sep)[0-9]{3})*", text)
-    if not match:
+        digits = text
+    else:
+        match = re.fullmatch(r"[0-9]{1,3}(?P<sep>[.,])[0-9]{3}(?:(?P=sep)[0-9]{3})*", text)
+        if not match:
+            raise BusinessError("Số tiền không hợp lệ.")
+        digits = text.replace(match["sep"], "")
+    if len(digits) > 12:        # numeric(12, 0) in the database
         raise BusinessError("Số tiền không hợp lệ.")
-    return Decimal(text.replace(match["sep"], ""))
+    return Decimal(digits)

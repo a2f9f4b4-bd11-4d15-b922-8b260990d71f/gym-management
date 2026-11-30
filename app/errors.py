@@ -43,6 +43,8 @@ def translate(exc: psycopg.Error) -> BusinessError | None:
     name = exc.diag.constraint_name
     if name in CONSTRAINT_MESSAGES:
         return BusinessError(CONSTRAINT_MESSAGES[name])
+    if isinstance(exc, pg.NumericValueOutOfRange):
+        return BusinessError("Số tiền quá lớn.")
     if isinstance(exc, pg.ForeignKeyViolation):
         return BusinessError("Dữ liệu tham chiếu không tồn tại.")
     if isinstance(exc, pg.DeadlockDetected | pg.SerializationFailure):

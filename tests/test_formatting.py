@@ -35,6 +35,7 @@ def test_form_parsing():
     lambda: fm.parse_money("abc"), lambda: fm.parse_money("1.500,50"), lambda: fm.parse_money("1,5"),
     lambda: fm.parse_money("1.50"), lambda: fm.parse_money("²"), lambda: fm.parse_money(""),
     lambda: fm.parse_money("1.500,000"), lambda: fm.parse_int("x", "Sĩ số"),
+    lambda: fm.parse_money("1000000000000"), lambda: fm.parse_money("1.000.000.000.000"),
 ])
 def test_bad_input_raises_business_error(call):
     with pytest.raises(BusinessError):
@@ -44,3 +45,9 @@ def test_bad_input_raises_business_error(call):
 @pytest.mark.parametrize("raw", ["1.500.000 ₫", "1,500,000", "500000", "500.000đ"])
 def test_money_accepts_plain_and_grouped(raw):
     assert fm.parse_money(raw) == Decimal(raw.replace(".", "").replace(",", "").rstrip(" ₫đ"))
+
+
+def test_money_limit_is_twelve_digits():
+    assert fm.parse_money("999.999.999.999") == Decimal(999999999999)
+    with pytest.raises(BusinessError, match="Số tiền không hợp lệ"):
+        fm.parse_money("1000000000000")

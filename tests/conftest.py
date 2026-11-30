@@ -18,6 +18,9 @@ def _split(url: str) -> tuple[str, str]:
 def database_url() -> str:
     """Fresh, fully migrated test database once per test run."""
     admin_url, name = _split(config.TEST_DATABASE_URL)
+    if not name.endswith("_test"):
+        raise pytest.UsageError(
+            f'Refusing to drop and recreate database "{name}": TEST_DATABASE_URL must name a database ending in "_test".')
     with psycopg.connect(admin_url, autocommit=True) as admin:
         admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
         admin.execute(f'CREATE DATABASE "{name}"')
@@ -41,7 +44,7 @@ def committed_url(database_url):
     """For tests that need several connections to see committed data. Wipes all business data afterwards."""
     yield database_url
     with db.connect(database_url) as connection:
-        connection.execute("TRUNCATE person, package, room RESTART IDENTITY CASCADE")
+        connection.execute("TRUNCATE person, package, room, app_user RESTART IDENTITY CASCADE")
         connection.commit()
 
 

@@ -106,3 +106,8 @@ def test_invoice_amount_is_frozen_at_creation(conn):
     row = conn.execute("SELECT period_start, amount, due_date FROM invoice WHERE subscription_id = %s"
                        " AND period_index = 1", (sub,)).fetchone()
     assert row == {"period_start": date(2026, 12, 1), "amount": Decimal("600000"), "due_date": date(2026, 12, 8)}
+
+
+def test_oversized_amount_is_a_business_error(conn):
+    with pytest.raises(BusinessError, match=r"^Số tiền quá lớn\.$"):
+        packages.create_package(conn, name="Gói khổng lồ", price=10**13, cycle_months=1)

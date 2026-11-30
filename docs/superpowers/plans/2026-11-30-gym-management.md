@@ -26,7 +26,7 @@
 These are defaults chosen to unblock implementation. Each one is isolated, so changing it later is a local edit.
 
 1. **Due date = debt threshold (§9 Q1):** one milestone, as BR-09 states. `due_date = period_start + 7`. An invoice that is not fully paid becomes `overdue` the day after `due_date`, and its member counts as in debt (`nợ phí`) from that day.
-2. **Pausing (§9 Q2):** paused subscriptions get no new invoices. On resume, billing continues with the period that contains the billing-run date. Periods while paused are skipped, not back-billed. Subscriptions have no end date, so nothing gets extended.
+2. **Pausing (§9 Q2) and billing runs:** each billing run bills every period elapsed since a subscription's last invoice, up to the period containing the run date, so a missed or late run never skips a period. Paused subscriptions get no new invoices. Resuming immediately bills the period containing the resume date (app clock), and the next run continues after it, so the periods spent paused are never billed. Subscriptions have no end date, so nothing gets extended.
 3. **Late PT cancellation (§9 Q3):** free and unlimited.
 4. **PT price (§9 Q4):** PT sessions are included in the package. There is no separate charge.
 5. **Invoice status** is computed in a view (`invoice_status`), not stored, so "Quá hạn" is always current without a cron job.
@@ -57,6 +57,10 @@ These are defaults chosen to unblock implementation. Each one is isolated, so ch
 - In `sessions.py`, declare `/sessions/new-class` and `/sessions/new-pt` **before** `/sessions/{session_id}`.
 - Run: `docker compose up -d db`, then `.venv/bin/pytest`. Demo data: `python -m app.cli migrate && python -m app.cli seed`, then `uvicorn app.web.main:app --reload`, and log in as `quanly` / `matkhau123`.
 - Until Task 11 lands, links to `/sessions/…`, `/rooms`, `/maintenance`, `/week` and `/reports` in the nav and on member pages return 404. That's expected.
+- After pulling, recreate any dev DB (`docker compose down -v && docker compose up -d db`, then `python -m app.cli migrate && python -m app.cli seed`): migrations 003/004 were edited before release.
+- Any new date/time rule must use SQL `app_today()` / `clock.today(conn)`, never the wall clock (`now()`, `datetime.now()`), so pinned-date tests work.
+- Validation errors (e.g. a non-numeric path parameter like `/members/abc`) now render a Vietnamese 422 page ("Dữ liệu gửi lên không hợp lệ.").
+- Billing: each run bills every elapsed period since the last invoice; resuming a paused package bills the current period immediately; paused periods are never billed. In the README (Task 14), recommend scheduling `python -m app.cli billing` daily, and note that multi-worker deploys must set `SECRET_KEY`.
 
 ## Review Focus
 

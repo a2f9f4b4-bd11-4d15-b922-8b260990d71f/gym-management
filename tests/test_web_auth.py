@@ -34,3 +34,8 @@ def test_logout_and_deactivated_users(login, conn):
 def test_unknown_page_renders_vietnamese_404(login):
     resp = login("manager").get("/khong-co-trang-nay")
     assert resp.status_code == 404 and "Không tìm thấy" in resp.text
+
+
+def test_bad_path_parameter_renders_vietnamese_422(login):
+    resp = login("manager").get("/members/abc")
+    assert resp.status_code == 422 and "Dữ liệu gửi lên không hợp lệ." in resp.text
