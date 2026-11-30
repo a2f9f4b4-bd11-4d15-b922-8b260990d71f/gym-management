@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Hóa đơn #{{ invoice.id }}{% endblock %}
+{% block content %}
+<h1>Hóa đơn #{{ invoice.id }} — {{ invoice.status|label }}</h1>
+<dl class="card">
+  <dt>Hội viên</dt><dd><a href="/members/{{ invoice.member_id }}">{{ invoice.full_name }}</a></dd>
+  <dt>Gói</dt><dd>{{ invoice.package_name }}</dd>
+  <dt>Kỳ</dt><dd>{{ invoice.period_start|dmy }} – {{ invoice.period_end|dmy }}</dd>
+  <dt>Hạn thanh toán</dt><dd>{{ invoice.due_date|dmy }}</dd>
+  <dt>Số tiền</dt><dd>{{ invoice.amount|vnd }}</dd>
+  <dt>Đã trả</dt><dd>{{ invoice.paid_amount|vnd }}</dd>
+  <dt>Còn nợ</dt><dd>{{ invoice.remaining|vnd }}</dd>
+</dl>
+<h2>Các lần thanh toán</h2>
+<table>
+  <thead><tr><th>Thời gian</th><th>Số tiền</th><th>Hình thức</th><th>Người ghi</th><th>Ghi chú</th></tr></thead>
+  <tbody>
+  {% for p in payments %}
+    <tr><td>{{ p.paid_at|dmyhm }}</td><td>{{ p.amount|vnd }}</td><td>{{ p.method|label }}</td>
+        <td>{{ p.recorded_by_name or '' }}</td><td>{{ p.note or '' }}</td></tr>
+  {% else %}
+    <tr><td colspan="5">Chưa có thanh toán.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if invoice.remaining > 0 %}
+<form method="post" action="/invoices/{{ invoice.id }}/payments" class="row card">
+  {{ m.field('amount', 'Số tiền', invoice.remaining|int, required=true) }}
+  {{ m.select('method', 'Hình thức', methods, 'cash') }}
+  {{ m.field('note', 'Ghi chú') }}
+  <button>Ghi nhận thanh toán</button>
+</form>
+{% endif %}
+{% endblock %}

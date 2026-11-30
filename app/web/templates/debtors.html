@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Nợ phí{% endblock %}
+{% block content %}
+<h1>Hội viên nợ phí</h1>
+<table>
+  <thead><tr><th>Hội viên</th><th>Điện thoại</th><th>Số tiền còn nợ</th><th>Số ngày quá hạn</th><th>Số hóa đơn</th></tr></thead>
+  <tbody>
+  {% for d in rows %}
+    <tr><td><a href="/members/{{ d.member_id }}">{{ d.full_name }}</a></td><td>{{ d.phone }}</td>
+        <td>{{ d.amount_owed|vnd }}</td><td>{{ d.days_overdue }}</td><td>{{ d.overdue_invoices }}</td></tr>
+  {% else %}
+    <tr><td colspan="5">Không có hội viên nợ phí.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

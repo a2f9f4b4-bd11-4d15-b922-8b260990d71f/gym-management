@@ -1,3 +1,3 @@
-from app.web.routes import auth, members, staff
+from app.web.routes import auth, billing, members, packages, staff
 
-ALL = [auth.router, members.router, staff.router]
+ALL = [auth.router, members.router, staff.router, packages.router, billing.router]

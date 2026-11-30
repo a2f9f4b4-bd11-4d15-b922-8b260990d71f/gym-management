@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Gói tập{% endblock %}
+{% block content %}
+<h1>Gói tập</h1>
+{% if current_user.role == 'manager' %}<p><a class="button" href="/packages/new">+ Gói mới</a></p>{% endif %}
+<table>
+  <thead><tr><th>Tên</th><th>Giá</th><th>Chu kỳ</th><th>Đang bán</th><th></th></tr></thead>
+  <tbody>
+  {% for p in rows %}
+    <tr>
+      <td>{{ p.name }}</td><td>{{ p.price|vnd }}</td><td>{{ p.cycle_months }} tháng</td>
+      <td>{{ 'Có' if p.is_active else 'Ngừng bán' }}</td>
+      <td>{% if current_user.role == 'manager' %}<a href="/packages/{{ p.id }}/edit">Sửa</a>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5">Chưa có gói tập.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

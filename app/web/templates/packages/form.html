@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Gói tập{% endblock %}
+{% block content %}
+{% if form.id %}
+<h1>Sửa gói: {{ form.name }}</h1>
+<form method="post" action="/packages/{{ form.id }}/edit" class="card">
+  {{ m.field('name', 'Tên gói', form.name, required=true) }}
+  {{ m.field('price', 'Giá (VND)', form.price, required=true) }}
+  <p>Chu kỳ: {{ form.cycle_months }} tháng (không đổi được; hãy tạo gói mới nếu cần).</p>
+  <label><input type="checkbox" name="is_active" {% if form.is_active %}checked{% endif %} style="display:inline;width:auto"> Đang bán</label>
+  <button>Lưu</button>
+</form>
+{% else %}
+<h1>Thêm gói tập</h1>
+<form method="post" action="/packages/new" class="card">
+  {{ m.field('name', 'Tên gói', form.name, required=true) }}
+  {{ m.field('price', 'Giá (VND)', form.price, required=true) }}
+  {{ m.select('cycle_months', 'Chu kỳ thanh toán', cycles, form.cycle_months) }}
+  <button>Lưu</button>
+</form>
+{% endif %}
+{% endblock %}
