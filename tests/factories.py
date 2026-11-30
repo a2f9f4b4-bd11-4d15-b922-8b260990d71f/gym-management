@@ -55,3 +55,28 @@ def subscription(conn, *, start: date, price=500000, cycle_months: int = 1, memb
     member_id = member if member is not None else globals()["member"](conn)
     return _packages.subscribe(conn, member_id=member_id, package_id=package(conn, price, cycle_months),
                                start_date=start)
+
+
+from app.services import billing as _billing  # noqa: E402
+
+
+def first_invoice(conn, subscription_id: int) -> int:
+    return conn.execute("SELECT id FROM invoice WHERE subscription_id = %s ORDER BY period_index LIMIT 1",
+                        (subscription_id,)).fetchone()["id"]
+
+
+def pay_in_full(conn, invoice_id: int) -> None:
+    remaining = _billing.get_invoice(conn, invoice_id)["remaining"]
+    _billing.record_payment(conn, invoice_id=invoice_id, amount=remaining, method="cash")
+
+
+def make_eligible(conn, member_id: int, today: date) -> int:
+    sub = _packages.subscribe(conn, member_id=member_id, package_id=package(conn), start_date=today)
+    pay_in_full(conn, first_invoice(conn, sub))
+    return sub
+
+
+def eligible_member(conn, today: date, name: str = "Hội viên Đủ ĐK") -> int:
+    member_id = member(conn, name)
+    make_eligible(conn, member_id, today)
+    return member_id

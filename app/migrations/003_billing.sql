@@ -182,3 +182,68 @@ SELECT sub.id, sub.member_id, sub.package_id, sub.start_date, sub.status, sub.en
                         period_index_at(sub.start_date, pk.cycle_months, app_today()) + 1) - 1 AS current_period_end
 FROM subscription sub
 JOIN package pk ON pk.id = sub.package_id;
+
+-- ===== Payments (F3, BR-08) =====
+CREATE TABLE payment (
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    invoice_id  bigint NOT NULL REFERENCES invoice (id),
+    amount      numeric(12, 0) NOT NULL CONSTRAINT payment_amount_positive CHECK (amount > 0),
+    method      text NOT NULL CONSTRAINT payment_method_valid CHECK (method IN ('cash', 'transfer', 'card')),
+    paid_at     timestamptz NOT NULL DEFAULT now(),
+    recorded_by bigint REFERENCES app_user (id),
+    note        text
+);
+CREATE INDEX payment_invoice_idx ON payment (invoice_id);
+
+-- Locks the invoice row so concurrent payments are checked one after another.
+CREATE FUNCTION payment_before_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    inv_amount numeric;
+    paid numeric;
+BEGIN
+    SELECT amount INTO inv_amount FROM invoice WHERE id = NEW.invoice_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Không tìm thấy hóa đơn #%.', NEW.invoice_id;
+    END IF;
+    SELECT COALESCE(sum(amount), 0) INTO paid FROM payment WHERE invoice_id = NEW.invoice_id;
+    IF paid >= inv_amount THEN
+        RAISE EXCEPTION 'Hóa đơn #% đã được thanh toán đủ.', NEW.invoice_id;
+    END IF;
+    IF paid + NEW.amount > inv_amount THEN
+        RAISE EXCEPTION 'Số tiền % vượt quá số còn nợ % của hóa đơn #%.',
+            fmt_vnd(NEW.amount), fmt_vnd(inv_amount - paid), NEW.invoice_id;
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER payment_before_insert BEFORE INSERT ON payment
+    FOR EACH ROW EXECUTE FUNCTION payment_before_insert();
+CREATE TRIGGER payment_no_update BEFORE UPDATE ON payment
+    FOR EACH ROW EXECUTE FUNCTION reject_change('Không được sửa khoản thanh toán đã ghi.');
+CREATE TRIGGER payment_no_delete BEFORE DELETE ON payment
+    FOR EACH ROW EXECUTE FUNCTION reject_change('Không được xóa khoản thanh toán.');
+
+-- FR-09: status is derived, so it is never stale.
+CREATE VIEW invoice_status AS
+SELECT i.id, i.subscription_id, i.period_index, i.period_start, i.period_end, i.amount, i.due_date, i.created_at,
+       sub.member_id, sub.package_id, pk.name AS package_name,
+       p.paid AS paid_amount,
+       i.amount - p.paid AS remaining,
+       CASE WHEN p.paid >= i.amount THEN 'paid'
+            WHEN app_today() > i.due_date THEN 'overdue'
+            WHEN p.paid > 0 THEN 'partial'
+            ELSE 'unpaid' END AS status
+FROM invoice i
+JOIN subscription sub ON sub.id = i.subscription_id
+JOIN package pk ON pk.id = sub.package_id
+CROSS JOIN LATERAL (SELECT COALESCE(sum(amount), 0) AS paid FROM payment WHERE invoice_id = i.id) p;
+
+-- FR-10 / BR-09
+CREATE VIEW debtor AS
+SELECT s.member_id, pe.full_name, pe.phone,
+       sum(s.remaining) AS amount_owed,
+       app_today() - min(s.due_date) AS days_overdue,
+       count(*)::int AS overdue_invoices
+FROM invoice_status s
+JOIN person pe ON pe.id = s.member_id
+WHERE s.status = 'overdue'
+GROUP BY s.member_id, pe.full_name, pe.phone;

@@ -30,3 +30,12 @@ def conn(database_url):
         connection.execute("SELECT 1")  # open the outer transaction so conn.transaction() uses savepoints
         yield connection
         connection.rollback()
+
+
+@pytest.fixture
+def committed_url(database_url):
+    """For tests that need several connections to see committed data. Wipes all business data afterwards."""
+    yield database_url
+    with db.connect(database_url) as connection:
+        connection.execute("TRUNCATE person, package RESTART IDENTITY CASCADE")
+        connection.commit()
