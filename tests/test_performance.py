@@ -37,6 +37,14 @@ def test_calendar_and_reports_under_one_second_with_a_year_of_data(conn):
         "      (SELECT array_agg(person_id ORDER BY person_id) AS ids FROM member) m",
         {"r0": rooms[0]})
     assert conn.execute("SELECT count(*) AS n FROM training_session").fetchone()["n"] == 5110
+    assert conn.execute("SELECT count(*) AS n FROM enrollment WHERE status = 'active'").fetchone()["n"] == 25550
+    for month in range(1, 13):
+        billing.run_billing(conn, date(2026, month, 1))
+    conn.execute(
+        "INSERT INTO payment (invoice_id, amount, method, paid_at)"
+        " SELECT i.id, i.amount, 'cash', (i.period_start + 2)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh' + interval '10 hours'"
+        " FROM invoice i JOIN subscription s ON s.id = i.subscription_id WHERE s.member_id % 10 <> 0")
+    assert conn.execute("SELECT count(*) AS n FROM invoice").fetchone()["n"] >= 6000
     conn.execute("ANALYZE")
     f.set_today(conn, date(2026, 6, 15))
     week = datetime(2026, 3, 2, tzinfo=f.VN)
@@ -53,8 +61,15 @@ def test_calendar_and_reports_under_one_second_with_a_year_of_data(conn):
         "free rooms": lambda: reports.free_rooms(conn, week, week + timedelta(hours=1)),
         "debtors": lambda: billing.list_debtors(conn),
     }
+    timings = {}
     for name, run in checks.items():
         started = time.perf_counter()
-        run()
-        elapsed = time.perf_counter() - started
-        assert elapsed < 1.0, f"{name} took {elapsed:.2f}s"
+        result = run()
+        timings[name] = time.perf_counter() - started
+        if name == "revenue":
+            assert {r["month"] for r in result} == {date(2026, m, 1) for m in range(1, 13)}
+        if name == "debtors":
+            assert result
+    print("\nTimings (s):", {k: round(v, 3) for k, v in timings.items()})
+    slow = {k: round(v, 2) for k, v in timings.items() if v >= 1.0}
+    assert not slow, f"checks over 1 s: {slow}"
