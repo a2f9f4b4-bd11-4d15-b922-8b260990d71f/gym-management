@@ -37,5 +37,5 @@ def committed_url(database_url):
     """For tests that need several connections to see committed data. Wipes all business data afterwards."""
     yield database_url
     with db.connect(database_url) as connection:
-        connection.execute("TRUNCATE person, package RESTART IDENTITY CASCADE")
+        connection.execute("TRUNCATE person, package, room RESTART IDENTITY CASCADE")
         connection.commit()

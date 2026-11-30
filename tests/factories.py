@@ -80,3 +80,26 @@ def eligible_member(conn, today: date, name: str = "Hội viên Đủ ĐK") -> i
     member_id = member(conn, name)
     make_eligible(conn, member_id, today)
     return member_id
+
+
+from datetime import timedelta  # noqa: E402
+
+from app.services import scheduling as _scheduling  # noqa: E402
+
+
+def room(conn, name: str | None = None, capacity: int = 20) -> int:
+    return _scheduling.create_room(conn, name=name or f"Phòng {unique()}", capacity=capacity)
+
+
+def slot(day: date, start: str, end: str) -> tuple[datetime, datetime]:
+    starts, ends = at(day, start), at(day, end)
+    if ends <= starts:
+        ends += timedelta(days=1)
+    return starts, ends
+
+
+def klass(conn, trainer: int, room: int, day: date, start: str, end: str,
+          name: str = "Yoga tối", capacity: int = 10) -> int:
+    starts, ends = slot(day, start, end)
+    return _scheduling.create_class(conn, class_name=name, trainer_id=trainer, room_id=room,
+                                    starts_at=starts, ends_at=ends, max_capacity=capacity)
