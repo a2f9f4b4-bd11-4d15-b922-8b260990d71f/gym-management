@@ -27,5 +27,6 @@ def database_url() -> str:
 def conn(database_url):
     """A connection whose whole test runs in one transaction that is rolled back."""
     with db.connect(database_url) as connection:
+        connection.execute("SELECT 1")  # open the outer transaction so conn.transaction() uses savepoints
         yield connection
         connection.rollback()

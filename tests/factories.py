@@ -22,3 +22,23 @@ def at(day: date, hhmm: str) -> datetime:
 
 def set_today(conn, day: date) -> None:
     conn.execute("SELECT set_config('app.today', %s, true)", (day.isoformat(),))
+
+
+from app.services import people  # noqa: E402
+
+
+def member(conn, name: str = "Hội viên Test") -> int:
+    return people.create_member(conn, full_name=name, phone=phone())
+
+
+def staff(conn, staff_type: str, name: str | None = None, specialty: str | None = None) -> int:
+    return people.create_staff(conn, full_name=name or f"Nhân viên {unique()}", phone=phone(),
+                               staff_type=staff_type, specialty=specialty)
+
+
+def trainer(conn, name: str = "HLV Test") -> int:
+    return staff(conn, "trainer", name, "Yoga")
+
+
+def technician(conn, name: str = "KTV Test") -> int:
+    return staff(conn, "technician", name)
