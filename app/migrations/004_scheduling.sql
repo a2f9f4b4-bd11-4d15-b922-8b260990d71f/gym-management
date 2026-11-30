@@ -78,6 +78,7 @@ $$;
 -- ----- Room capacity can't drop below an upcoming class size (BR-13) -----
 CREATE FUNCTION room_before_update() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+    PERFORM pg_advisory_xact_lock(1, NEW.id::int);
     IF NEW.capacity < OLD.capacity AND EXISTS (
         SELECT 1 FROM training_session s
          WHERE s.room_id = NEW.id AND s.status = 'scheduled' AND s.ends_at > now()
@@ -170,6 +171,7 @@ BEGIN
         RAISE EXCEPTION 'Buổi đã hủy không thể khôi phục; hãy tạo buổi mới.';
     END IF;
     IF NEW.max_capacity <> OLD.max_capacity THEN
+        PERFORM pg_advisory_xact_lock(1, NEW.room_id::int);
         IF NEW.max_capacity > (SELECT capacity FROM room WHERE id = NEW.room_id) THEN
             RAISE EXCEPTION 'Sĩ số tối đa vượt sức chứa của phòng.';
         END IF;

@@ -1,8 +1,11 @@
+import threading
+import time
 from datetime import date, timedelta
 
 import psycopg
 import pytest
 
+from app import db
 from app.errors import BusinessError
 from app.services import scheduling
 from tests import factories as f
@@ -120,3 +123,38 @@ def test_list_sessions_filters_by_week_trainer_and_room(conn):
     assert [s["id"] for s in scheduling.list_sessions(conn, **week)] == [a, b]
     assert [s["id"] for s in scheduling.list_sessions(conn, **week, trainer_id=t2)] == [b]
     assert [s["title"] for s in scheduling.list_sessions(conn, **week, room_id=r)] == ["A", "B"]
+
+
+def test_room_capacity_change_waits_for_concurrent_session_insert(committed_url):
+    day = date(2030, 5, 6)
+    with db.connect(committed_url) as setup:
+        f.set_today(setup, date(2026, 11, 4))
+        trainer, room = f.trainer(setup), f.room(setup, capacity=20)
+        setup.commit()
+    first, second = db.connect(committed_url), db.connect(committed_url)
+    try:
+        first.execute(
+            "INSERT INTO training_session (kind, class_name, trainer_id, room_id, starts_at, ends_at, max_capacity)"
+            " VALUES ('class', 'Lớn', %s, %s, %s, %s, 20)", (trainer, room, f.at(day, "18:00"), f.at(day, "19:00")))
+        outcome = {}
+
+        def shrink():
+            try:
+                second.execute("UPDATE room SET capacity = 10 WHERE id = %s", (room,))
+                second.commit()
+                outcome["result"] = "committed"
+            except psycopg.Error as exc:
+                second.rollback()
+                outcome["result"] = exc
+
+        worker = threading.Thread(target=shrink)
+        worker.start()
+        time.sleep(0.5)
+        assert worker.is_alive(), "capacity change must wait for the session insert"
+        first.commit()
+        worker.join(timeout=10)
+        assert isinstance(outcome["result"], psycopg.errors.RaiseException)
+        assert "Không thể giảm sức chứa" in str(outcome["result"])
+    finally:
+        first.close()
+        second.close()
