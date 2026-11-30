@@ -62,6 +62,20 @@ These are defaults chosen to unblock implementation. Each one is isolated, so ch
 - Validation errors (e.g. a non-numeric path parameter like `/members/abc`) now render a Vietnamese 422 page ("Dữ liệu gửi lên không hợp lệ.").
 - Billing: each run bills every elapsed period since the last invoice; resuming a paused package bills the current period immediately; paused periods are never billed. In the README (Task 14), recommend scheduling `python -m app.cli billing` daily, and note that multi-worker deploys must set `SECRET_KEY`.
 
+### Known follow-ups after Tasks 1–10 (from reviews, not yet fixed)
+- `NumericValueOutOfRange` shows "Số tiền quá lớn." even for oversized integers. Use a neutral message or bound `parse_int`.
+- If billing runs were missed before a pause, those active periods stay unbilled after resume.
+- Possible gaps for Task 14 and the README:
+  - creating sessions in the past;
+  - very old or far-future subscription start dates;
+  - invoice and people lists are capped at 500 and 50 rows with no paging;
+  - "Kết thúc gói" has no confirmation step;
+  - English CLI messages.
+- Missing tests, coverable by Task 13's permission matrix and the acceptance tests:
+  - trainers getting 403 on billing pages;
+  - the manager editing a package successfully;
+  - 404s on invoices and subscriptions.
+
 ## Review Focus
 
 These five inputs aren't tested by the PRD's acceptance list but will hit real users. Each one has a test in the owning task.
