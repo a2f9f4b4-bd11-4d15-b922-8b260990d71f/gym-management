@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Nhân viên{% endblock %}
+{% block content %}
+<h1>Nhân viên</h1>
+<p><a class="button" href="/staff/new">+ Nhân viên mới</a></p>
+<table>
+  <thead><tr><th>Họ tên</th><th>Điện thoại</th><th>Loại</th><th>Chuyên môn</th><th>Hội viên?</th><th></th></tr></thead>
+  <tbody>
+  {% for s in rows %}
+    <tr>
+      <td>{{ s.full_name }}</td><td>{{ s.phone }}</td><td>{{ s.staff_type|label }}</td>
+      <td>{{ s.specialty or '' }}</td><td>{{ 'Có' if s.is_member else '' }}</td>
+      <td><a href="/staff/{{ s.id }}/edit">Đổi loại</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6">Chưa có nhân viên.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

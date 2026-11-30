@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Hội viên{% endblock %}
+{% block content %}
+<h1>Hội viên</h1>
+<form method="get" action="/members" class="row card">
+  <label>Tìm theo tên, số điện thoại hoặc email<input name="q" value="{{ q }}"></label>
+  <button>Tìm</button>
+  <a class="button" href="/members/new">+ Hội viên mới</a>
+</form>
+<table>
+  <thead><tr><th>Họ tên</th><th>Điện thoại</th><th>Email</th><th>Vai trò</th><th></th></tr></thead>
+  <tbody>
+  {% for p in rows %}
+    <tr>
+      <td>{% if p.is_member %}<a href="/members/{{ p.id }}">{{ p.full_name }}</a>{% else %}{{ p.full_name }}{% endif %}</td>
+      <td>{{ p.phone }}</td>
+      <td>{{ p.email or '' }}</td>
+      <td>{% if p.is_member %}Hội viên{% endif %}{% if p.is_member and p.staff_type %}, {% endif %}{% if p.staff_type %}{{ p.staff_type|label }}{% endif %}</td>
+      <td>{% if not p.is_member %}{{ m.post_button('/people/' ~ p.id ~ '/make-member', 'Đăng ký làm hội viên') }}{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5">Không tìm thấy ai.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

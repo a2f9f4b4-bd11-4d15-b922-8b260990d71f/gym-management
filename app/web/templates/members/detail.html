@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ person.full_name }}{% endblock %}
+{% block content %}
+<h1>{{ person.full_name }}</h1>
+<dl class="card">
+  <dt>Điện thoại</dt><dd>{{ person.phone }}</dd>
+  <dt>Email</dt><dd>{{ person.email or '—' }}</dd>
+  <dt>Ngày sinh</dt><dd>{{ person.date_of_birth|dmy or '—' }}</dd>
+  {% if person.staff_type %}<dt>Nhân viên</dt><dd>{{ person.staff_type|label }}</dd>{% endif %}
+</dl>
+<p><a href="/members/{{ person.id }}/edit">Sửa thông tin</a></p>
+
+<h2>Gói tập</h2>
+<table>
+  <thead><tr><th>Gói</th><th>Bắt đầu</th><th>Kỳ hiện tại</th><th>Trạng thái</th><th></th></tr></thead>
+  <tbody>
+  {% for s in subscriptions %}
+    <tr>
+      <td>{{ s.package_name }}</td>
+      <td>{{ s.start_date|dmy }}</td>
+      <td>{% if s.status != 'ended' %}{{ s.current_period_start|dmy }} – {{ s.current_period_end|dmy }}{% endif %}</td>
+      <td>{{ s.status|label }}{% if s.ended_on %} ({{ s.ended_on|dmy }}){% endif %}</td>
+      <td>
+        {% if s.status == 'active' %}{{ m.post_button('/subscriptions/' ~ s.id ~ '/pause', 'Tạm dừng') }}{% endif %}
+        {% if s.status == 'paused' %}{{ m.post_button('/subscriptions/' ~ s.id ~ '/resume', 'Tiếp tục') }}{% endif %}
+        {% if s.status != 'ended' %}{{ m.post_button('/subscriptions/' ~ s.id ~ '/end', 'Kết thúc', 'danger') }}{% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5">Chưa có gói tập.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<form method="post" action="/members/{{ person.id }}/subscriptions" class="row card">
+  {{ m.select('package_id', 'Bán gói', package_options) }}
+  {{ m.field('start_date', 'Ngày bắt đầu', today, type='date', required=true) }}
+  <button>Đăng ký gói</button>
+</form>
+
+<h2>Hóa đơn</h2>
+<table>
+  <thead><tr><th>#</th><th>Kỳ</th><th>Số tiền</th><th>Đã trả</th><th>Hạn</th><th>Trạng thái</th></tr></thead>
+  <tbody>
+  {% for i in invoices %}
+    <tr>
+      <td><a href="/invoices/{{ i.id }}">{{ i.id }}</a></td>
+      <td>{{ i.period_start|dmy }} – {{ i.period_end|dmy }}</td>
+      <td>{{ i.amount|vnd }}</td>
+      <td>{{ i.paid_amount|vnd }}</td>
+      <td>{{ i.due_date|dmy }}</td>
+      <td>{{ i.status|label }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6">Chưa có hóa đơn.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Lịch sắp tới</h2>
+<ul>
+  {% for s in upcoming %}
+  <li><a href="/sessions/{{ s.id }}">{{ s.starts_at|dmy }} {{ s.starts_at|hm }}–{{ s.ends_at|hm }} · {{ s.title }}</a> · {{ s.trainer_name }} · {{ s.room_name }}</li>
+  {% else %}
+  <li>Không có lịch.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

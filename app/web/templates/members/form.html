@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+{% if existing %}
+<div class="card">
+  <p>Đã có hồ sơ: <strong>{{ existing.full_name }}</strong> ({{ existing.phone }}).</p>
+  {{ m.post_button('/people/' ~ existing.id ~ '/make-member', 'Đăng ký ' ~ existing.full_name ~ ' làm hội viên') }}
+</div>
+{% endif %}
+<form method="post" action="{{ action }}" class="card">
+  {{ m.field('full_name', 'Họ tên', form.full_name, required=true) }}
+  {{ m.field('phone', 'Số điện thoại', form.phone, required=true) }}
+  {{ m.field('email', 'Email', form.email) }}
+  {{ m.field('date_of_birth', 'Ngày sinh', form.date_of_birth, type='date') }}
+  <button>Lưu</button>
+</form>
+{% endblock %}

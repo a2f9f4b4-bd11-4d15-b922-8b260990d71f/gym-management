@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Nhân viên{% endblock %}
+{% block content %}
+{% if editing %}
+<h1>Đổi loại nhân viên: {{ form.full_name }}</h1>
+<form method="post" action="/staff/{{ form.id }}/edit" class="card">
+  {{ m.select('staff_type', 'Loại nhân viên', types, form.staff_type) }}
+  {{ m.field('specialty', 'Chuyên môn (chỉ cho HLV)', form.specialty) }}
+  <button>Lưu</button>
+</form>
+{% else %}
+<h1>Thêm nhân viên</h1>
+{% if existing %}
+<form method="post" action="/people/{{ existing.id }}/make-staff" class="card">
+  <p>Đã có hồ sơ: <strong>{{ existing.full_name }}</strong> ({{ existing.phone }}).</p>
+  <input type="hidden" name="staff_type" value="{{ form.staff_type }}">
+  <input type="hidden" name="specialty" value="{{ form.specialty }}">
+  <button>Thêm vai trò {{ form.staff_type|label }} cho {{ existing.full_name }}</button>
+</form>
+{% endif %}
+<form method="post" action="/staff/new" class="card">
+  {{ m.field('full_name', 'Họ tên', form.full_name, required=true) }}
+  {{ m.field('phone', 'Số điện thoại', form.phone, required=true) }}
+  {{ m.field('email', 'Email', form.email) }}
+  {{ m.select('staff_type', 'Loại nhân viên', types, form.staff_type) }}
+  {{ m.field('specialty', 'Chuyên môn (chỉ cho HLV)', form.specialty) }}
+  <button>Lưu</button>
+</form>
+{% endif %}
+{% endblock %}
