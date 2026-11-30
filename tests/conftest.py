@@ -1,8 +1,12 @@
 import psycopg
 import pytest
+from fastapi.testclient import TestClient
 
 from app import config, db
 from app.migrate import migrate
+from app.seed import SEED_PASSWORD
+from app.services import auth
+from tests import factories
 
 
 def _split(url: str) -> tuple[str, str]:
@@ -39,3 +43,41 @@ def committed_url(database_url):
     with db.connect(database_url) as connection:
         connection.execute("TRUNCATE person, package, room RESTART IDENTITY CASCADE")
         connection.commit()
+
+
+@pytest.fixture
+def app(conn):
+    from app.web.deps import get_conn
+    from app.web.main import create_app
+
+    application = create_app("postgresql://unused-in-tests")
+    application.dependency_overrides[get_conn] = lambda: conn
+    return application
+
+
+def _signed_in(app, username: str, password: str) -> TestClient:
+    client = TestClient(app)
+    resp = client.post("/login", data={"username": username, "password": password}, follow_redirects=False)
+    assert resp.status_code == 303, resp.text
+    return client
+
+
+@pytest.fixture
+def login(app, conn):
+    def _login(role: str = "manager") -> TestClient:
+        staff_id = None
+        if role == "trainer":
+            staff_id = factories.trainer(conn, "HLV Đăng Nhập")
+        elif role == "receptionist":
+            staff_id = factories.staff(conn, "receptionist", "Lễ Tân Đăng Nhập")
+        username = f"{role}{factories.unique()}"
+        auth.create_user(conn, username=username, password="matkhau123", role=role, staff_person_id=staff_id)
+        client = _signed_in(app, username, "matkhau123")
+        client.staff_person_id = staff_id
+        return client
+    return _login
+
+
+@pytest.fixture
+def client_as(app):
+    return lambda username: _signed_in(app, username, SEED_PASSWORD)

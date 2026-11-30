@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Đăng nhập{% endblock %}
+{% block content %}
+<h1>Đăng nhập</h1>
+<form method="post" action="/login" class="card narrow">
+  <label>Tên đăng nhập<input name="username" value="{{ username or '' }}" required autofocus></label>
+  <label>Mật khẩu<input type="password" name="password" required></label>
+  <button>Đăng nhập</button>
+</form>
+{% endblock %}

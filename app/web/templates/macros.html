@@ -1,0 +1,20 @@
+{% macro field(name, label, value='', type='text', required=false) -%}
+<label>{{ label }}
+  <input type="{{ type }}" name="{{ name }}" value="{{ value if value is not none else '' }}"{% if required %} required{% endif %}>
+</label>
+{%- endmacro %}
+
+{% macro select(name, label, options, selected=none, required=true) -%}
+<label>{{ label }}
+  <select name="{{ name }}"{% if required %} required{% endif %}>
+    <option value="">— Chọn —</option>
+    {% for value, text in options %}
+    <option value="{{ value }}"{% if selected is not none and value|string == selected|string %} selected{% endif %}>{{ text }}</option>
+    {% endfor %}
+  </select>
+</label>
+{%- endmacro %}
+
+{% macro post_button(action, text, cls='') -%}
+<form method="post" action="{{ action }}" class="inline"><button class="{{ cls }}">{{ text }}</button></form>
+{%- endmacro %}

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Phòng gym{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header>
+  <strong>Phòng gym</strong>
+  {% if current_user %}
+  <nav>
+    {% if current_user.role in ('manager', 'receptionist') %}
+      <a href="/members">Hội viên</a>
+      <a href="/invoices">Hóa đơn</a>
+      <a href="/debtors">Nợ phí</a>
+      <a href="/sessions/new-pt">Đặt PT</a>
+      <a href="/maintenance">Bảo trì</a>
+      <a href="/rooms">Phòng</a>
+      <a href="/packages">Gói tập</a>
+    {% endif %}
+    {% if current_user.role == 'manager' %}
+      <a href="/staff">Nhân viên</a>
+      <a href="/sessions/new-class">Xếp lớp</a>
+      <a href="/reports">Báo cáo</a>
+    {% endif %}
+    <a href="/week">Lịch tuần</a>
+  </nav>
+  <form method="post" action="/logout" class="inline user">
+    <span>{{ current_user.display_name }} ({{ current_user.role|label }})</span>
+    <button>Đăng xuất</button>
+  </form>
+  {% endif %}
+</header>
+<main>
+  {% if flash %}<p class="flash {{ flash.kind }}" role="status">{{ flash.message }}</p>{% endif %}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>
