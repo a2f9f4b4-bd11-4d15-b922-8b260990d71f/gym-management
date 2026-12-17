@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ room.name }}{% endblock %}
+{% block content %}
+<h1>{{ room.name }} — {{ room.capacity }} người</h1>
+{% if current_user.role == 'manager' %}
+<form method="post" action="/rooms/{{ room.id }}/edit" class="row card">
+  {{ m.field('name', 'Tên phòng', form.name, required=true) }}
+  {{ m.field('capacity', 'Sức chứa', form.capacity, type='number', required=true) }}
+  <button>Lưu</button>
+</form>
+{% endif %}
+<h2>Lịch sử bảo trì</h2>
+<table>
+  <thead><tr><th>#</th><th>Thời gian</th><th>Kỹ thuật viên</th><th>Nội dung</th><th>Trạng thái</th></tr></thead>
+  <tbody>
+  {% for t in tickets %}
+    <tr>
+      <td>{{ t.id }}</td>
+      <td>{{ t.starts_at|dmyhm }} – {{ t.ends_at|dmyhm }}</td>
+      <td>{{ t.technician_name }}</td>
+      <td>{{ t.description }}</td>
+      <td>{{ t.status|label }}{% if t.completed_at %} ({{ t.completed_at|dmyhm }}){% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5">Chưa có phiếu bảo trì.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Phòng tập{% endblock %}
+{% block content %}
+<h1>Phòng tập</h1>
+<table>
+  <thead><tr><th>Tên</th><th>Sức chứa</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr><td><a href="/rooms/{{ r.id }}">{{ r.name }}</a></td><td>{{ r.capacity }} người</td></tr>
+  {% else %}
+    <tr><td colspan="2">Chưa có phòng.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if current_user.role == 'manager' %}
+<form method="post" action="/rooms" class="row card">
+  {{ m.field('name', 'Tên phòng', form.name, required=true) }}
+  {{ m.field('capacity', 'Sức chứa', form.capacity, type='number', required=true) }}
+  <button>Thêm phòng</button>
+</form>
+{% endif %}
+{% endblock %}

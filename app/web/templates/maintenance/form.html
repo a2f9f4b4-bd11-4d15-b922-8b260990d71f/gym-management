@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Phiếu bảo trì mới{% endblock %}
+{% block content %}
+<h1>Phiếu bảo trì mới</h1>
+<form method="post" action="/maintenance/new" class="card">
+  {{ m.select('room_id', 'Phòng', rooms, form.room_id) }}
+  {{ m.select('technician_id', 'Kỹ thuật viên', technicians, form.technician_id) }}
+  <div class="row">
+    {{ m.field('start_day', 'Ngày bắt đầu', form.start_day, type='date', required=true) }}
+    {{ m.field('start_time', 'Giờ bắt đầu', form.start_time, type='time', required=true) }}
+    {{ m.field('end_day', 'Ngày kết thúc', form.end_day, type='date', required=true) }}
+    {{ m.field('end_time', 'Giờ kết thúc', form.end_time, type='time', required=true) }}
+  </div>
+  <label>Nội dung<textarea name="description" required>{{ form.description or '' }}</textarea></label>
+  <button>Tạo phiếu</button>
+</form>
+{% endblock %}

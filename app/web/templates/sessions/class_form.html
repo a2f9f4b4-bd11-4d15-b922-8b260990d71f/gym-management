@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Xếp lớp{% endblock %}
+{% block content %}
+<h1>Xếp buổi lớp nhóm</h1>
+<form method="post" action="/sessions/classes" class="card">
+  {{ m.field('class_name', 'Tên lớp', form.class_name, required=true) }}
+  {{ m.select('trainer_id', 'Huấn luyện viên', trainers, form.trainer_id) }}
+  {{ m.select('room_id', 'Phòng', rooms, form.room_id) }}
+  <div class="row">
+    {{ m.field('day', 'Ngày', form.day, type='date', required=true) }}
+    {{ m.field('start', 'Bắt đầu', form.start, type='time', required=true) }}
+    {{ m.field('end', 'Kết thúc', form.end, type='time', required=true) }}
+  </div>
+  {{ m.field('max_capacity', 'Sĩ số tối đa', form.max_capacity, type='number', required=true) }}
+  <button>Xếp lớp</button>
+</form>
+{% endblock %}

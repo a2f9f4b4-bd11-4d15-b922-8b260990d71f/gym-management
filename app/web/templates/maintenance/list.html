@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Bảo trì{% endblock %}
+{% block content %}
+<h1>Phiếu bảo trì</h1>
+<form method="get" action="/maintenance" class="row card">
+  <label>Phòng
+    <select name="room_id">
+      <option value="">Tất cả phòng</option>
+      {% for id, name in rooms %}
+      <option value="{{ id }}"{% if id == room_id %} selected{% endif %}>{{ name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button>Lọc</button>
+  <a class="button" href="/maintenance/new">+ Phiếu mới</a>
+</form>
+<table>
+  <thead><tr><th>#</th><th>Phòng</th><th>Thời gian</th><th>Kỹ thuật viên</th><th>Nội dung</th><th>Trạng thái</th><th></th></tr></thead>
+  <tbody>
+  {% for t in rows %}
+    <tr>
+      <td>{{ t.id }}</td>
+      <td><a href="/rooms/{{ t.room_id }}">{{ t.room_name }}</a></td>
+      <td>{{ t.starts_at|dmyhm }} – {{ t.ends_at|dmyhm }}</td>
+      <td>{{ t.technician_name }}</td>
+      <td>{{ t.description }}</td>
+      <td>{{ t.status|label }}</td>
+      <td>{% if t.status == 'in_progress' %}{{ m.post_button('/maintenance/' ~ t.id ~ '/complete', 'Hoàn thành') }}{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7">Chưa có phiếu bảo trì.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
