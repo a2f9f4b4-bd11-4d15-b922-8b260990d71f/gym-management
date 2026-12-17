@@ -16,13 +16,10 @@ Jinja2 (no JavaScript), argon2, pytest + httpx `TestClient`, Docker Compose (or 
 | Tasks | Status | What |
 |---|---|---|
 | 1–10 | ✅ Done, reviewed | Database + all business rules, service layer, seed data, reports queries, web foundation (login, roles), member/staff/package/invoice/payment/debtor screens |
-| 11 | ⏳ Open | Rooms, class scheduling, session detail and maintenance screens (F4, F7) |
-| 12 | ⏳ Open | PT booking and class enrollment screens (F5, F6) |
-| 13 | ⏳ Open | Weekly calendar, reports screen, role permission matrix (F8, NFR roles) |
-| 14 | ⏳ Open (after 11–13) | End-to-end PRD §8 acceptance tests; finalize this README |
-
-Until Task 11 lands, nav links to `/sessions/…`, `/rooms`, `/maintenance`, `/week` and `/reports` return 404.
-That is expected.
+| 11 | ✅ Implemented | Rooms, class scheduling, session detail and maintenance screens (F4, F7) |
+| 12 | ✅ Implemented | PT booking and class enrollment screens (F5, F6) |
+| 13 | ✅ Implemented | Weekly calendar, reports screen, role permission matrix (F8, NFR roles) |
+| 14 | ⏳ Open | End-to-end PRD §8 acceptance tests; finalize this README |
 
 ## Run locally
 
@@ -112,8 +109,8 @@ If you are an agent picking up this repo, read this section first.
    signatures it consumes, complete code and tests, and the commands to run. Follow it step by step (TDD: failing
    test → implement → pass → commit). If you use the superpowers skills, execute it with
    `superpowers:subagent-driven-development` or `superpowers:executing-plans`.
-2. **Do the open tasks in order: 11 → 12 → 13 → 14.** Tasks 1–10 are done — do not redo or restructure them.
-   All service functions the screens need already exist and are tested; screens only call them.
+2. **Continue with Task 14.** Tasks 1–13 are implemented. The Task 14 acceptance tests cover the PRD §8
+   scenarios over HTTP using the sample data.
 3. **Branch:** work on `feat/gym-mvp` (or a branch off it). Commit per task with a message naming the task and
    PRD features, e.g. `feat: rooms, class scheduling and maintenance screens (Task 11, F4, F7)`.
 4. **Before you start:** make sure the db container is up and the suite is green (`.venv/bin/pytest`).

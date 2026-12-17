@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Báo cáo{% endblock %}
+{% block content %}
+<h1>Báo cáo</h1>
+<form method="get" action="/reports" class="row card">
+  <label>Năm (doanh thu)<input type="number" name="year" min="1" max="{{ last_revenue_year }}" value="{{ year }}"></label>
+  <label>Từ ngày<input type="date" name="start" value="{{ start.isoformat() }}"></label>
+  <label>Đến ngày<input type="date" name="end" value="{{ end.isoformat() }}"></label>
+  <button>Xem</button>
+</form>
+
+<h2>Doanh thu theo gói theo tháng — {{ year }}</h2>
+<table>
+  <thead><tr><th>Tháng</th><th>Gói</th><th>Doanh thu</th></tr></thead>
+  <tbody>
+  {% for r in revenue %}<tr><td>{{ r.month.strftime('%m/%Y') }}</td><td>{{ r.package_name }}</td><td>{{ r.revenue|vnd }}</td></tr>
+  {% else %}<tr><td colspan="3">Chưa có doanh thu.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h2>Tỷ lệ lấp đầy lớp ({{ start|dmy }} – {{ end|dmy }})</h2>
+<table>
+  <thead><tr><th>Lớp</th><th>Số buổi</th><th>Ghi danh / Sĩ số</th><th>Tỷ lệ</th></tr></thead>
+  <tbody>
+  {% for r in fill %}<tr><td>{{ r.class_name }}</td><td>{{ r.sessions }}</td><td>{{ r.enrolled }}/{{ r.capacity }}</td><td>{{ r.fill_rate }}%</td></tr>
+  {% else %}<tr><td colspan="4">Không có lớp.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h2>Giờ dạy của HLV</h2>
+<table>
+  <thead><tr><th>HLV</th><th>Lớp nhóm (giờ)</th><th>PT (giờ)</th><th>Tổng (giờ)</th></tr></thead>
+  <tbody>
+  {% for r in hours %}<tr><td>{{ r.trainer_name }}</td><td>{{ r.class_hours }}</td><td>{{ r.pt_hours }}</td><td>{{ r.total_hours }}</td></tr>
+  {% else %}<tr><td colspan="4">Không có buổi dạy.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h2>Khung giờ đông nhất</h2>
+<table>
+  <thead><tr><th>Thứ</th><th>Khung giờ</th><th>Lượt tham gia</th></tr></thead>
+  <tbody>
+  {% for r in busiest %}<tr><td>{{ WEEKDAYS[r.weekday - 1] }}</td><td>{{ '%02d:00'|format(r.hour) }}</td><td>{{ r.attendees }}</td></tr>
+  {% else %}<tr><td colspan="3">Chưa có dữ liệu.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h2>Hội viên sắp hết gói (7 ngày tới)</h2>
+<table>
+  <thead><tr><th>Hội viên</th><th>Điện thoại</th><th>Gói</th><th>Hết kỳ</th><th>Còn</th></tr></thead>
+  <tbody>
+  {% for r in expiring %}<tr><td><a href="/members/{{ r.member_id }}">{{ r.full_name }}</a></td><td>{{ r.phone }}</td>
+      <td>{{ r.package_name }}</td><td>{{ r.period_end|dmy }}</td><td>{{ r.days_left }} ngày</td></tr>
+  {% else %}<tr><td colspan="5">Không có.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h2>Phòng trống</h2>
+<form method="get" action="/reports" class="row card">
+  <input type="hidden" name="year" value="{{ year }}">
+  <input type="hidden" name="start" value="{{ start.isoformat() }}">
+  <input type="hidden" name="end" value="{{ end.isoformat() }}">
+  <label>Ngày<input type="date" name="free_day" value="{{ free_day }}" required></label>
+  <label>Từ<input type="time" name="free_start" value="{{ free_start }}" required></label>
+  <label>Đến<input type="time" name="free_end" value="{{ free_end }}" required></label>
+  <button>Tìm phòng trống</button>
+</form>
+{% if free is not none %}
+<ul>{% for r in free %}<li>{{ r.name }} ({{ r.capacity }} người)</li>{% else %}<li>Không có phòng trống.</li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}
