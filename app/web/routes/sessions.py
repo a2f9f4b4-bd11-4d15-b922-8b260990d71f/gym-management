@@ -45,6 +45,38 @@ def class_create(request: Request, class_name: Text = "", trainer_id: Text = "",
     return redirect(f"/sessions/{session_id}")
 
 
+def _member_by_phone(conn, raw: str) -> dict:
+    person = people.find_by_phone(conn, raw)
+    if person is None or not person["is_member"]:
+        raise BusinessError("Không tìm thấy hội viên với số điện thoại này.")
+    return person
+
+
+@router.get("/sessions/new-pt")
+def pt_new(request: Request, conn=Depends(get_conn), user: CurrentUser = Depends(DESK)):
+    return render(request, "sessions/pt_form.html", {"form": {}, **_choices(conn)})
+
+
+@router.post("/sessions/pt")
+def pt_create(request: Request, member_phone: Text = "", trainer_id: Text = "", room_id: Text = "", day: Text = "",
+              start: Text = "", end: Text = "", conn=Depends(get_conn), user: CurrentUser = Depends(DESK)):
+    form = {
+        "member_phone": member_phone, "trainer_id": trainer_id, "room_id": room_id,
+        "day": day, "start": start, "end": end,
+    }
+    try:
+        member = _member_by_phone(conn, member_phone)
+        starts, ends = parse_slot(day, start, end)
+        session_id = scheduling.book_pt(
+            conn, member_id=member["id"], trainer_id=parse_int(trainer_id, "HLV"),
+            room_id=parse_int(room_id, "Phòng"), starts_at=starts, ends_at=ends,
+        )
+    except BusinessError as exc:
+        return render(request, "sessions/pt_form.html", {"form": form, "error": str(exc), **_choices(conn)}, 400)
+    flash(request, "Đã đặt buổi PT.")
+    return redirect(f"/sessions/{session_id}")
+
+
 @router.get("/sessions/{session_id}")
 def session_detail(request: Request, session_id: int, conn=Depends(get_conn), user: CurrentUser = Depends(ANY)):
     session = scheduling.get_session(conn, session_id)
@@ -67,3 +99,28 @@ def session_cancel(request: Request, session_id: int, conn=Depends(get_conn), us
     except BusinessError as exc:
         flash(request, str(exc), "error")
     return redirect(f"/sessions/{session_id}")
+
+
+@router.post("/sessions/{session_id}/enrollments")
+def enroll(request: Request, session_id: int, member_phone: Text = "", conn=Depends(get_conn),
+           user: CurrentUser = Depends(DESK)):
+    try:
+        member = _member_by_phone(conn, member_phone)
+        scheduling.enroll(conn, session_id=session_id, member_id=member["id"])
+        flash(request, f"Đã ghi danh {member['full_name']}.")
+    except BusinessError as exc:
+        flash(request, str(exc), "error")
+    return redirect(f"/sessions/{session_id}")
+
+
+@router.post("/enrollments/{enrollment_id}/cancel")
+def unenroll(request: Request, enrollment_id: int, conn=Depends(get_conn), user: CurrentUser = Depends(DESK)):
+    enrollment = scheduling.get_enrollment(conn, enrollment_id)
+    if enrollment is None:
+        raise HTTPException(404)
+    try:
+        scheduling.cancel_enrollment(conn, enrollment_id)
+        flash(request, "Đã hủy ghi danh.")
+    except BusinessError as exc:
+        flash(request, str(exc), "error")
+    return redirect(f"/sessions/{enrollment['session_id']}")

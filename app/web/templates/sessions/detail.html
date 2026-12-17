@@ -19,14 +19,26 @@
   {{ m.post_button('/sessions/' ~ s.id ~ '/cancel', 'Hủy buổi', 'danger') }}
 {% endif %}
 <h2>Danh sách học viên</h2>
+{% set can_enroll = can_manage and s.kind == 'class' and s.status == 'scheduled' %}
 <table>
-  <thead><tr><th>Họ tên</th><th>Điện thoại</th><th>Trạng thái</th></tr></thead>
+  <thead><tr><th>Họ tên</th><th>Điện thoại</th><th>Trạng thái</th>{% if can_enroll %}<th>Thao tác</th>{% endif %}</tr></thead>
   <tbody>
   {% for r in roster %}
-    <tr><td>{{ r.full_name }}</td><td>{{ r.phone }}</td><td>{{ r.status|label }}</td></tr>
+    <tr>
+      <td>{{ r.full_name }}</td><td>{{ r.phone }}</td><td>{{ r.status|label }}</td>
+      {% if can_enroll %}
+      <td>{% if r.status == 'active' %}{{ m.post_button('/enrollments/' ~ r.enrollment_id ~ '/cancel', 'Hủy ghi danh') }}{% endif %}</td>
+      {% endif %}
+    </tr>
   {% else %}
-    <tr><td colspan="3">Chưa có học viên.</td></tr>
+    <tr><td colspan="{{ 4 if can_enroll else 3 }}">Chưa có học viên.</td></tr>
   {% endfor %}
   </tbody>
 </table>
+{% if can_enroll %}
+<form method="post" action="/sessions/{{ s.id }}/enrollments" class="row card">
+  {{ m.field('member_phone', 'Số điện thoại hội viên', type='tel', required=true) }}
+  <button>Ghi danh</button>
+</form>
+{% endif %}
 {% endblock %}
